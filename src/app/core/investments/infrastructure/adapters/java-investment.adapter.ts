@@ -9,6 +9,9 @@ import {
   CreateInvestmentRequest,
   UpdateInvestmentRequest,
   RegisterInvestmentContributionRequest,
+  RequiredRateRequest,
+  RequiredRateResult,
+  SaveRequiredRateRequest,
 } from '../../domain/models/investment.model';
 import { InvestmentPort, InvestmentFilter, PaginatedResponse } from '../../domain/ports/investment.port';
 import { environment } from '../../../../../environments/environment';
@@ -91,6 +94,18 @@ export class JavaInvestmentAdapter implements InvestmentPort {
   getSummary(): Observable<InvestmentsSummary> {
     console.log('[JavaInvestmentAdapter] getSummary()');
     return this.http.get<InvestmentsSummary>(`${this.baseUrl}/summary`);
+  }
+
+  /** POST /api/investments/required-rate — simula la tasa requerida sin persistir */
+  requiredRate(req: RequiredRateRequest): Observable<RequiredRateResult> {
+    console.log('[JavaInvestmentAdapter] requiredRate()', req.amount, req.targetDate);
+    return this.http.post<RequiredRateResult>(`${this.baseUrl}/required-rate`, req);
+  }
+
+  /** POST /api/investments/required-rate/save — guarda la simulación como inversión */
+  saveRequiredRate(req: SaveRequiredRateRequest): Observable<Investment> {
+    console.log('[JavaInvestmentAdapter] saveRequiredRate()', req.name);
+    return this.http.post<Investment>(`${this.baseUrl}/required-rate/save`, req);
   }
 
   /**

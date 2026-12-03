@@ -107,6 +107,12 @@ export class InvestmentListComponent implements OnInit {
     this.router.navigate(['/investments', investment.id]);
   }
 
+  /** Navega a la simulación de tasa requerida (no crea ni modifica inversiones) */
+  openRequiredRate(): void {
+    console.log('[InvestmentListComponent] openRequiredRate()');
+    this.router.navigate(['/investments', 'required-rate']);
+  }
+
   /** Aplica filtro de estado */
   setStatusFilter(value: InvestmentStatus | undefined): void {
     this.activeStatusFilter.set(value);

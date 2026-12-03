@@ -9,6 +9,9 @@ import {
   RegisterInvestmentContributionRequest,
   InvestmentProductType,
   InvestmentStatus,
+  RequiredRateRequest,
+  RequiredRateResult,
+  SaveRequiredRateRequest,
 } from '../models/investment.model';
 
 /** Parámetros de consulta para listado de inversiones paginado */
@@ -59,4 +62,10 @@ export interface InvestmentPort {
 
   /** Obtiene el resumen agregado de inversiones */
   getSummary(): Observable<InvestmentsSummary>;
+
+  /** Simula la tasa anual requerida para alcanzar una ganancia (solo lectura, no persiste) */
+  requiredRate(req: RequiredRateRequest): Observable<RequiredRateResult>;
+
+  /** Guarda la simulación de tasa requerida como inversión nueva */
+  saveRequiredRate(req: SaveRequiredRateRequest): Observable<Investment>;
 }

@@ -1,0 +1,146 @@
+<div class="required-rate">
+  <div class="page-header">
+    <div class="page-header__text">
+      <h1 class="page-header__title">Simular tasa requerida</h1>
+      <p class="page-header__subtitle">Qué tasa anual necesitas para alcanzar la ganancia que esperas</p>
+    </div>
+    <a class="page-header__back" routerLink="/investments">← Volver a inversiones</a>
+  </div>
+
+  <div class="required-rate__layout">
+    <div class="required-rate__main">
+      <form class="required-rate__form" [formGroup]="simulationForm" (ngSubmit)="calculate()">
+        <label class="form-field">
+          <span class="form-field__label">Monto a invertir</span>
+          <input class="form-field__input" type="number" step="0.01" formControlName="amount" />
+        </label>
+        @if (fieldError('amount'); as msg) {
+          <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+        }
+
+        <label class="form-field">
+          <span class="form-field__label">Ganancia esperada</span>
+          <input class="form-field__input" type="number" step="0.01" formControlName="expectedGain" />
+        </label>
+        @if (fieldError('expectedGain'); as msg) {
+          <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+        }
+
+        <label class="form-field">
+          <span class="form-field__label">Fecha de inicio</span>
+          <input class="form-field__input" type="date" formControlName="startDate" />
+        </label>
+        @if (fieldError('startDate'); as msg) {
+          <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+        }
+
+        <label class="form-field">
+          <span class="form-field__label">Fecha objetivo</span>
+          <input class="form-field__input" type="date" formControlName="targetDate" />
+        </label>
+        @if (fieldError('targetDate'); as msg) {
+          <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+        }
+
+        <label class="form-field">
+          <span class="form-field__label">Capitalización</span>
+          <select class="form-field__input" formControlName="compoundingFrequency">
+            <option value="monthly">Mensual</option>
+            <option value="quarterly">Trimestral</option>
+            <option value="yearly">Anual</option>
+          </select>
+        </label>
+
+        @if (simulationForm.errors?.['dateRange'] && simulationForm.controls.targetDate.value) {
+          <p class="required-rate__notice required-rate__notice--error">La fecha objetivo debe ser posterior al inicio</p>
+        }
+
+        <button type="submit" class="btn btn--primary required-rate__calculate" data-testid="calculate" [disabled]="!canCalculate()">
+          @if (simulating()) {
+            Calculando…
+          } @else {
+            Calcular
+          }
+        </button>
+      </form>
+
+      @if (simulationError()) {
+        <p class="required-rate__notice required-rate__notice--error">{{ simulationError() }}</p>
+      }
+    </div>
+
+    <aside class="required-rate__side">
+      @if (!result()) {
+        <p class="required-rate__guide" data-testid="result-guide">
+          Completa los datos y pulsa Calcular para ver la tasa requerida.
+        </p>
+      }
+
+      @if (stale()) {
+        <p class="required-rate__notice">Vuelve a calcular para guardar</p>
+      }
+
+      @if (result(); as r) {
+        <section class="required-rate__result" aria-live="polite">
+          <div class="required-rate__metric required-rate__metric--primary">
+            <span class="required-rate__label">Tasa anual requerida</span>
+            <strong class="required-rate__rate">{{ formatPercent(r.requiredAnnualRate) }}</strong>
+          </div>
+          <div class="required-rate__metric">
+            <span class="required-rate__label">Monto objetivo</span>
+            <span>{{ formatMoney(r.expectedTotal) }}</span>
+          </div>
+          <div class="required-rate__metric">
+            <span class="required-rate__label">Plazo</span>
+            <span>{{ r.termDays }} días</span>
+          </div>
+        </section>
+      }
+
+      @if (saveSuccess()) {
+        <p class="required-rate__notice required-rate__notice--ok">
+          Inversión creada. <a routerLink="/investments">Ver mis inversiones</a>
+        </p>
+      } @else if (!saveOpen()) {
+        <button type="button" class="btn btn--primary" data-testid="open-save" [disabled]="!result()" (click)="openSave()">
+          Guardar como inversión
+        </button>
+      }
+
+      @if (saveOpen()) {
+        <form class="required-rate__save" [formGroup]="saveForm" (ngSubmit)="save()">
+          <label class="form-field">
+            <span class="form-field__label">Nombre</span>
+            <input class="form-field__input" type="text" formControlName="name" />
+          </label>
+          @if (fieldError('name'); as msg) {
+            <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+          }
+
+          <label class="form-field">
+            <span class="form-field__label">Notas (opcional)</span>
+            <textarea class="form-field__input" formControlName="notes"></textarea>
+          </label>
+          @if (fieldError('notes'); as msg) {
+            <p class="required-rate__notice required-rate__notice--error">{{ msg }}</p>
+          }
+
+          @if (saveError()) {
+            <p class="required-rate__notice required-rate__notice--error">{{ saveError() }}</p>
+          }
+
+          <div class="required-rate__actions">
+            <button type="button" class="btn btn--ghost" (click)="cancelSave()">Cancelar</button>
+            <button type="submit" class="btn btn--primary" data-testid="confirm-save" [disabled]="!canSave()">
+              @if (saving()) {
+                Guardando…
+              } @else {
+                Guardar
+              }
+            </button>
+          </div>
+        </form>
+      }
+    </aside>
+  </div>
+</div>
