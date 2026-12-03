@@ -10,6 +10,7 @@ import {
   CreateDebtRequest,
   UpdateDebtRequest,
   RegisterPaymentRequest,
+  ExtraPaymentSimulation,
 } from '../../domain/models/debt.model';
 import { DebtPort } from '../../domain/ports/debt.port';
 import { environment } from '../../../../../environments/environment';
@@ -90,5 +91,18 @@ export class JavaDebtAdapter implements DebtPort {
   getSchedule(id: string): Observable<DebtScheduleItem[]> {
     console.log('[JavaDebtAdapter] getSchedule()', id);
     return this.http.get<DebtScheduleItem[]>(`${this.baseUrl}/${id}/schedule`);
+  }
+
+  /**
+   * GET /api/debts/{id}/extra-payment-simulation?totalAmount=… — Simula un abono extraordinario.
+   * Solo lectura: no crea ni modifica datos.
+   */
+  simulateExtraPayment(id: string, totalAmount: number): Observable<ExtraPaymentSimulation> {
+    console.log('[JavaDebtAdapter] simulateExtraPayment()', id, totalAmount);
+    const params = new HttpParams().set('totalAmount', totalAmount);
+    return this.http.get<ExtraPaymentSimulation>(
+      `${this.baseUrl}/${id}/extra-payment-simulation`,
+      { params },
+    );
   }
 }

@@ -8,6 +8,7 @@ import {
   CreateDebtRequest,
   UpdateDebtRequest,
   RegisterPaymentRequest,
+  ExtraPaymentSimulation,
 } from '../models/debt.model';
 
 /**
@@ -39,4 +40,7 @@ export interface DebtPort {
 
   /** Obtiene el cronograma de amortización de una deuda */
   getSchedule(id: string): Observable<DebtScheduleItem[]>;
+
+  /** Simula un abono extraordinario sin registrarlo (solo lectura) */
+  simulateExtraPayment(id: string, totalAmount: number): Observable<ExtraPaymentSimulation>;
 }

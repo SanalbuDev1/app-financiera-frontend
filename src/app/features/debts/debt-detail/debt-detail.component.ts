@@ -7,7 +7,7 @@ import { GetDebtDetailUseCase } from '../../../core/debts/application/use-cases/
 import { UpdateDebtUseCase } from '../../../core/debts/application/use-cases/update-debt.use-case';
 import { DeleteDebtUseCase } from '../../../core/debts/application/use-cases/delete-debt.use-case';
 import { RegisterPaymentUseCase } from '../../../core/debts/application/use-cases/register-payment.use-case';
-import { DebtScheduleItem, getDebtTypeIcon } from '../../../core/debts/domain/models/debt.model';
+import { DebtScheduleItem, DebtSimulationInput, getDebtTypeIcon } from '../../../core/debts/domain/models/debt.model';
 import { RegisterPaymentModalComponent } from '../register-payment-modal/register-payment-modal.component';
 
 /**
@@ -71,6 +71,18 @@ export class DebtDetailComponent implements OnInit {
       .filter(s => s.status === 'pending' || s.status === 'overdue')
       .sort((a, b) => a.installmentNumber - b.installmentNumber);
     return pending[0] ?? null;
+  });
+
+  /** Datos de la deuda que el modal de pago necesita para simular el abono (RF-10) */
+  readonly paymentSimulationInput = computed((): DebtSimulationInput | null => {
+    const debt = this.detail()?.debt;
+    if (!debt) return null;
+    return {
+      id: debt.id,
+      currentBalance: debt.currentBalance,
+      installmentAmount: debt.installmentAmount,
+      remainingInstallments: debt.remainingInstallments,
+    };
   });
 
   ngOnInit(): void {

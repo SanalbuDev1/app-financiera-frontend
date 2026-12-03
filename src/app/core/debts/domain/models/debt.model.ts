@@ -112,6 +112,50 @@ export interface RegisterPaymentRequest {
   notes?: string;
 }
 
+/** Estado de una estrategia en la simulación de abono extraordinario */
+export type SimulationStatus = 'ok' | 'paid_off' | 'not_viable';
+
+/** Estado actual de la deuda en la simulación (columna "actual") */
+export interface SimulationCurrentState {
+  installment: number;
+  remainingInstallments: number;
+  totalInterest: number;
+  totalToPay: number;
+  endDate: string | null;   // 'YYYY-MM-DD'
+}
+
+/** Resultado de una estrategia en la simulación (columna "proyectada") */
+export interface SimulationStrategyResult {
+  strategy: ExtraPaymentStrategy;
+  status: SimulationStatus;
+  reason: string | null;
+  installment: number | null;
+  remainingInstallments: number | null;
+  totalInterest: number | null;
+  totalToPay: number | null;
+  endDate: string | null;   // 'YYYY-MM-DD'
+  interestSaving: number | null;
+}
+
+/** Respuesta de GET /api/debts/{id}/extra-payment-simulation */
+export interface ExtraPaymentSimulation {
+  debtId: string;
+  totalAmount: number;
+  currentBalance: number;
+  balanceAfter: number;
+  paidOff: boolean;
+  current: SimulationCurrentState;
+  strategies: SimulationStrategyResult[];
+}
+
+/** Datos de la deuda que el modal necesita para simular (no es respuesta del backend) */
+export interface DebtSimulationInput {
+  id: string;
+  currentBalance: number;
+  installmentAmount: number;
+  remainingInstallments: number;
+}
+
 /** Tipos de deuda disponibles (datos maestros hardcodeados en frontend) */
 export const DEBT_TYPES: ReadonlyArray<{ id: string; name: string; icon: string }> = [
   { id: 'debt-type-credit-card', name: 'Tarjeta de crédito', icon: '💳' },

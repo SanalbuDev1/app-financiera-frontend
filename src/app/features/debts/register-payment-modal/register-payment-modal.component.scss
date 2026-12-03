@@ -276,6 +276,79 @@
   }
 }
 
+// ─── SIMULACIÓN DEL ABONO ────────────────────────────────────────────────────
+.simulation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  background: var(--btn-bg);
+  overflow-x: auto;
+
+  &__title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+  }
+
+  &__notice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+
+    &--error { color: var(--color-red); font-weight: 500; }
+    &--ok    { color: var(--color-green); font-weight: 600; }
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+
+    th,
+    td {
+      padding: 0.4rem 0.35rem;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    thead th {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+    }
+
+    tbody th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+  }
+
+  // Columna de la estrategia elegida: se resalta, como la opción en el selector
+  &__table &__col--selected {
+    background: color-mix(in srgb, var(--color-purple) 7%, transparent);
+    color: var(--color-purple);
+    font-weight: 700;
+  }
+
+  &__reason {
+    font-size: 0.7rem;
+    color: var(--color-red);
+    white-space: normal;
+  }
+}
+
 // ─── FORM FIELDS ─────────────────────────────────────────────────────────────
 .form-field {
   display: flex;

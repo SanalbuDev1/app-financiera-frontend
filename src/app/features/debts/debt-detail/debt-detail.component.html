@@ -261,6 +261,7 @@
   <app-register-payment-modal
     [debtId]="detail()!.debt.id"
     [nextInstallment]="nextPendingInstallment()"
+    [simulationInput]="paymentSimulationInput()"
     (saved)="onPaymentSaved()"
     (closed)="isPaymentModalOpen.set(false)">
   </app-register-payment-modal>

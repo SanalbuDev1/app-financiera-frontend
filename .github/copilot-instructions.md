@@ -658,6 +658,29 @@ Luego configurar en GitHub: **Settings → Secrets and variables → Actions →
 
 ---
 
+## Flujo de Desarrollo (SDD — Spec-Driven Development)
+
+Los cambios nuevos o modificaciones significativas siguen el flujo SDD mediante las skills de `.claude/skills/` (`sdd`, `sdd-spec`, `sdd-plan`, `sdd-tasks`, `sdd-implement`, `sdd-verify`).
+
+Cada cambio vive en `docs/specs/<slug>/` con estos artefactos:
+
+| Artefacto | Fase | Contenido |
+|-----------|------|-----------|
+| `spec.md` | sdd-spec | Pantallas, flujos, estados de UI, contrato con el backend, escenarios `CA-xx` |
+| `plan.md` | sdd-plan | Archivos por capa (domain, application, infrastructure, features), rutas, providers, plan de pruebas |
+| `tasks.md` | sdd-tasks | Tareas ordenadas, spec-first, con trazabilidad a `CA-xx` |
+| `verification.md` | sdd-verify | Resultado de tests y build, cobertura de escenarios, hallazgos |
+
+**Reglas:**
+- El campo `status:` del frontmatter de `spec.md` indica la fase actual: `draft` → `approved` → `planned` → `tasked` → `implemented` → `verified`.
+- La spec requiere aprobación explícita del usuario antes de planificar. No se modifica una spec aprobada para ajustarla al código; los cambios se proponen y se confirman.
+- Cada escenario de aceptación (`CA-xx`) debe tener al menos una spec de Vitest que lo cubra, o marcarse como verificación manual.
+- Si un cambio requiere endpoints nuevos del backend, la spec del backend se enlaza con el mismo slug (ver `c:\Estudio2026\finanzas\finanzas\docs\specs\`).
+- Los pedidos al backend se escriben en `c:\Estudio2026\finanzas\finanzas\docpendiente\` mientras estén abiertos. Al cerrarse se archivan en `c:\Estudio2026\finanzas\finanzas\docresuelta\`.
+- Las dudas del back para el frontend viven en `docpendiente/` (raíz de este repo) mientras estén abiertas. El front responde en la sección **Respuesta del front** y, al cerrarse, el archivo pasa a `docresuelta/`. Las skills SDD siguen el procedimiento de `sdd` sección 3.1.
+
+---
+
 ## Regla de auto-actualización
 
 > **IMPORTANTE:** Cada vez que se realice un cambio estructural en el proyecto, Copilot **DEBE** actualizar este archivo (`copilot-instructions.md`) para reflejar el estado actual. Esto incluye:

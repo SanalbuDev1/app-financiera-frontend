@@ -152,6 +152,125 @@
       </div>
     }
 
+    <!-- Simulación del abono extraordinario (solo extra; el cálculo lo hace el backend) -->
+    @if (isExtra) {
+      <div class="simulation" aria-live="polite">
+        <div class="simulation__title">Simulación</div>
+
+        @if (simulationError()) {
+          <div class="simulation__notice simulation__notice--error">{{ simulationError() }}</div>
+        } @else if (simulationLoading()) {
+          <div class="simulation__notice">
+            <span class="spinner-sm"></span> Calculando…
+          </div>
+        } @else if (simulation() === null) {
+          <div class="simulation__notice">Ingresa un monto y elige estrategia para ver la simulación</div>
+        } @else {
+          @let sim = simulation()!;
+          @if (sim.paidOff) {
+            <div class="simulation__notice simulation__notice--ok">
+              Esta deuda quedaría saldada. Cuota 0, cuotas 0 e intereses 0.
+            </div>
+          } @else {
+            <table class="simulation__table">
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Actual</th>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <th [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.strategy === 'reduce_installment' ? 'Reducir cuota' : 'Reducir plazo' }}
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Cuota mensual</th>
+                  <td>${{ formatMoney2(sim.current.installment) }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? '$' + formatMoney2(s.installment!) : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Cuotas restantes</th>
+                  <td>{{ sim.current.remainingInstallments }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? s.remainingInstallments : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Saldo tras el abono</th>
+                  <td>${{ formatMoney2(sim.currentBalance) }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? '$' + formatMoney2(sim.balanceAfter) : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Intereses restantes</th>
+                  <td>${{ formatMoney2(sim.current.totalInterest) }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? '$' + formatMoney2(s.totalInterest!) : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Ahorro de intereses</th>
+                  <td>—</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? '$' + formatMoney2(s.interestSaving!) : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Total a pagar</th>
+                  <td>${{ formatMoney2(sim.current.totalToPay) }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? '$' + formatMoney2(s.totalToPay!) : '—' }}
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">Fecha de fin</th>
+                  <td>{{ formatDate(sim.current.endDate!) }}</td>
+                  @for (s of sim.strategies; track s.strategy) {
+                    <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                      {{ s.status === 'ok' ? formatDate(s.endDate!) : '—' }}
+                    </td>
+                  }
+                </tr>
+                @if (sim.strategies.some(s => s.status === 'not_viable')) {
+                  <tr>
+                    <th scope="row">Motivo</th>
+                    <td></td>
+                    @for (s of sim.strategies; track s.strategy) {
+                      <td [class.simulation__col--selected]="selectedStrategy() === s.strategy">
+                        @if (s.status === 'not_viable') {
+                          <span class="simulation__reason">La cuota actual no cubre los intereses</span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (!selectedStrategy()) {
+              <div class="simulation__notice">Elige una estrategia para resaltarla</div>
+            }
+          }
+        }
+      </div>
+    }
+
     <!-- Fecha del pago -->
     <div class="form-field">
       <label class="form-field__label" for="paymentDate">Fecha del pago</label>
@@ -181,7 +300,7 @@
       <button
         type="submit"
         class="btn btn--confirm"
-        [disabled]="saving() || (!isExtra && !nextInstallment)">
+        [disabled]="saving() || (!isExtra && !nextInstallment) || selectedStrategyResult()?.status === 'not_viable'">
         @if (saving()) {
           <span class="spinner-sm"></span>
         } @else {

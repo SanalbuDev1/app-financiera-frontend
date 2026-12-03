@@ -9,6 +9,7 @@ import { CreateDebtUseCase } from '../../core/debts/application/use-cases/create
 import { UpdateDebtUseCase } from '../../core/debts/application/use-cases/update-debt.use-case';
 import { DeleteDebtUseCase } from '../../core/debts/application/use-cases/delete-debt.use-case';
 import { RegisterPaymentUseCase } from '../../core/debts/application/use-cases/register-payment.use-case';
+import { SimulateExtraPaymentUseCase } from '../../core/debts/application/use-cases/simulate-extra-payment.use-case';
 
 /** Rutas del módulo de deudas */
 export const debtsRoutes: Routes = [
@@ -23,6 +24,7 @@ export const debtsRoutes: Routes = [
       UpdateDebtUseCase,
       DeleteDebtUseCase,
       RegisterPaymentUseCase,
+      SimulateExtraPaymentUseCase,
     ],
     children: [
       { path: '',    component: DebtListComponent },

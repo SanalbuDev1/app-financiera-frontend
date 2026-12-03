@@ -1,18 +1,25 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, catchError, debounceTime, merge, switchMap, tap } from 'rxjs';
 import { RegisterPaymentUseCase } from '../../../core/debts/application/use-cases/register-payment.use-case';
+import { SimulateExtraPaymentUseCase } from '../../../core/debts/application/use-cases/simulate-extra-payment.use-case';
 import {
   DebtScheduleItem,
-  RegisterPaymentRequest,
-  PaymentType,
+  DebtSimulationInput,
+  ExtraPaymentSimulation,
   ExtraPaymentStrategy,
+  PaymentType,
+  RegisterPaymentRequest,
+  SimulationStrategyResult,
 } from '../../../core/debts/domain/models/debt.model';
 
 /**
  * Modal para registrar un pago (regular o extraordinario) en una deuda.
  * Si es regular, muestra la próxima cuota pendiente como referencia.
- * Si es extraordinario, permite ingresar el monto y elegir estrategia.
+ * Si es extraordinario, muestra la simulación del abono (comparación de ambas
+ * estrategias) antes de confirmar. La simulación la calcula el backend.
  */
 @Component({
   selector: 'app-register-payment-modal',
@@ -24,6 +31,8 @@ import {
 export class RegisterPaymentModalComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly registerPaymentUseCase = inject(RegisterPaymentUseCase);
+  private readonly simulateExtraPaymentUseCase = inject(SimulateExtraPaymentUseCase);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** ID de la deuda a la que se registra el pago */
   @Input({ required: true }) debtId!: string;
@@ -37,11 +46,39 @@ export class RegisterPaymentModalComponent implements OnInit {
   /** Emite al cancelar o cerrar el modal */
   @Output() closed = new EventEmitter<void>();
 
-  /** Error del servidor */
+  /** Datos de la deuda que el modal necesita para simular (signal interno del @Input) */
+  private readonly debtInput = signal<DebtSimulationInput | null>(null);
+
+  /** Datos de la deuda para simular el abono. Si falta alguno, la simulación no está disponible */
+  @Input()
+  set simulationInput(value: DebtSimulationInput | null) {
+    console.log('[RegisterPaymentModalComponent] simulationInput()', value?.id);
+    this.debtInput.set(value);
+  }
+  get simulationInput(): DebtSimulationInput | null {
+    return this.debtInput();
+  }
+
+  /** Error del servidor al registrar el pago */
   readonly serverError = signal<string | null>(null);
 
   /** Indica si se está guardando */
   readonly saving = signal(false);
+
+  /** Respuesta de la última simulación (null si no hay) */
+  readonly simulation = signal<ExtraPaymentSimulation | null>(null);
+
+  /** Indica si hay una simulación en curso */
+  readonly simulationLoading = signal(false);
+
+  /** Mensaje de la sección de simulación cuando no hay resultado (null si no hay error) */
+  readonly simulationError = signal<string | null>(null);
+
+  /** True si los datos de la deuda son suficientes para simular (RF-10) */
+  readonly simulationInputValid = computed(() => {
+    const d = this.debtInput();
+    return !!d && !!d.id && d.currentBalance > 0 && d.installmentAmount > 0 && d.remainingInstallments >= 1;
+  });
 
   /** Formulario reactivo del pago */
   readonly form = this.fb.group({
@@ -50,6 +87,19 @@ export class RegisterPaymentModalComponent implements OnInit {
     totalAmount:            [null as number | null],
     extraPaymentStrategy:   [null as ExtraPaymentStrategy | null],
     notes:                  [''],
+  });
+
+  /** Estrategia elegida, como signal (para resaltar la columna) */
+  readonly selectedStrategy = toSignal(
+    this.form.get('extraPaymentStrategy')!.valueChanges,
+    { initialValue: this.form.get('extraPaymentStrategy')!.value },
+  );
+
+  /** Resultado de la estrategia elegida. Si es not_viable, el botón de registro se deshabilita */
+  readonly selectedStrategyResult = computed((): SimulationStrategyResult | null => {
+    const sim = this.simulation();
+    const strategy = this.selectedStrategy();
+    return sim?.strategies.find(s => s.strategy === strategy) ?? null;
   });
 
   /** Tipo de pago activo */
@@ -78,6 +128,85 @@ export class RegisterPaymentModalComponent implements OnInit {
       amountCtrl.updateValueAndValidity();
       strategyCtrl.updateValueAndValidity();
     });
+
+    // Simulación: cambios de monto o de tipo, con espera de 300 ms.
+    // switchMap cancela la petición anterior y descarta respuestas tardías (RF-04, RF-12).
+    merge(
+      this.form.get('totalAmount')!.valueChanges,
+      this.form.get('paymentType')!.valueChanges,
+    ).pipe(
+      debounceTime(300),
+      switchMap(() => this.simulateCurrentAmount()),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
+  }
+
+  /**
+   * Pide la simulación con el monto actual, o limpia el estado si no aplica.
+   * Sin monto válido o con pago regular no hay petición (CA-07, CA-08).
+   * Sin datos suficientes de la deuda, muestra "no disponible" sin petición (CA-11).
+   */
+  private simulateCurrentAmount(): Observable<ExtraPaymentSimulation | null> {
+    const amountCtrl = this.form.get('totalAmount')!;
+    const amount = amountCtrl.value;
+
+    if (!this.isExtra || amountCtrl.invalid || !amount) {
+      console.log('[RegisterPaymentModalComponent] simulateCurrentAmount() sin petición');
+      this.resetSimulation();
+      return EMPTY;
+    }
+
+    if (!this.simulationInputValid()) {
+      console.warn('[RegisterPaymentModalComponent] simulateCurrentAmount() datos de la deuda incompletos');
+      this.resetSimulation();
+      this.simulationError.set('Simulación no disponible');
+      return EMPTY;
+    }
+
+    console.log('[RegisterPaymentModalComponent] simulateCurrentAmount()', amount);
+    this.simulationLoading.set(true);
+    this.simulationError.set(null);
+
+    return this.simulateExtraPaymentUseCase.execute(this.debtInput()!.id, amount).pipe(
+      tap(result => {
+        console.log('[RegisterPaymentModalComponent] simulateCurrentAmount() ← éxito');
+        this.simulation.set(result);
+        this.simulationLoading.set(false);
+      }),
+      catchError(err => {
+        console.warn('[RegisterPaymentModalComponent] simulateCurrentAmount() ← error', err);
+        this.resetSimulation();
+        this.simulationError.set(this.simulationErrorMessage(err));
+        return EMPTY;
+      }),
+    );
+  }
+
+  /**
+   * Limpia el resultado y el estado de carga de la simulación.
+   */
+  private resetSimulation(): void {
+    this.simulation.set(null);
+    this.simulationLoading.set(false);
+    this.simulationError.set(null);
+  }
+
+  /**
+   * Traduce el error de la simulación a un mensaje. El 409 (sin cuotas pendientes) tiene texto propio.
+   */
+  private simulationErrorMessage(err: unknown): string {
+    const e = err as { status?: number };
+    return e?.status === 409 ? 'Esta deuda no tiene cuotas pendientes' : 'Simulación no disponible';
+  }
+
+  /**
+   * Formatea un número como moneda con 2 decimales (sección de simulación).
+   */
+  formatMoney2(value: number): string {
+    return new Intl.NumberFormat('es-CO', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
   }
 
   /**
@@ -145,6 +274,7 @@ export class RegisterPaymentModalComponent implements OnInit {
         this.saving.set(false);
         const e = err as { status?: number; error?: { message?: string } };
         this.serverError.set(
+          e?.status === 409 ? 'Esta deuda ya está saldada o no tiene cuotas pendientes' :
           e?.status === 422 ? 'Esta deuda no tiene cuotas pendientes' :
           e?.status === 400 ? (e?.error?.message ?? 'Datos inválidos') :
           e?.status === 404 ? 'Deuda no encontrada' :
